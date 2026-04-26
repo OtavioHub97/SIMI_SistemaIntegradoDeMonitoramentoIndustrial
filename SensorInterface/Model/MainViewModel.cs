@@ -1,73 +1,50 @@
-﻿using SensorInterface.Command;
-using SensorInterface.ViewModels;
-using Shared;
+﻿using Shared;
 using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Windows;
+using System.Collections.Generic;
 using System.Windows.Input;
+using SensorInterface.Command; // Certifique-se que sua classe RelayCommand está aqui
 
-namespace SensorInterface.Model
+namespace SensorInterface
 {
-    public class MainViewModel : BaseViewModel
+    public class MainViewModel
     {
-        private ObservableCollection<SensorData> _sensores;
+        public ObservableCollection<SensorData> Sensores { get; set; }
+        private readonly HttpClient _httpClient;
 
-        /// <summary>
-        /// Lista completa com todos os sinais industriais para exibir na tela
-        /// </summary>
-        public ObservableCollection<SensorData> Sensores
-        {
-            get => _sensores;
-            set
-            {
-                _sensores = value;
-                OnPropertyChanged(nameof(Sensores)); 
-            }
-        }
-
-        /// <summary>
-        /// Comandos
-        /// </summary>
+       
         public ICommand CarregarSensoresCommand { get; }
 
         public MainViewModel()
         {
-            // Inicializa a lista vazia
             Sensores = new ObservableCollection<SensorData>();
+            _httpClient = new HttpClient { BaseAddress = new Uri("https://localhost:7205/") };
 
-            // Comandos
-            CarregarSensoresCommand = new RelayCommand(CarregarSensores);
+            
+            CarregarSensoresCommand = new RelayCommand(AtualizarDados);
         }
 
-        private async void CarregarSensores()
+        public async void AtualizarDados()
         {
             try
             {
-                var http = new HttpClient();
-
-                // Faz a requisição GET para a API
-                var dados = await http.GetFromJsonAsync<List<SensorData>>(
-                    "https://localhost:7205/api/v1/sensores");
-
-                // Limpa a lista antiga antes de carregar a nova
-                Sensores.Clear();
+                var dados = await _httpClient.GetFromJsonAsync<List<SensorData>>("api/v1/sensores");
 
                 if (dados != null)
                 {
-                    // Adiciona os objetos completos (agora com Pressão, Umidade e Vibração!)
-                    foreach (var sensor in dados)
+                    Sensores.Clear();
+                    foreach (var item in dados)
                     {
-                        Sensores.Add(sensor);
+                        Sensores.Add(item);
                     }
                 }
             }
             catch (Exception ex)
             {
-                // Registra o erro no console de depuração se a API estiver offline
-                System.Diagnostics.Debug.WriteLine($"[FALHA NA INTERFACE]" +
-                    $" Erro ao buscar dados da API: {ex.Message}");
+                MessageBox.Show("Erro ao carregar dados: " + ex.Message, "Erro de Conexão");
             }
         }
     }
